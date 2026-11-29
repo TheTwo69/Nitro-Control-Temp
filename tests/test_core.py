@@ -10,6 +10,7 @@ from nitronative.catalog import MODEL, import_catalog
 from nitronative.demo import Demo
 from nitronative.hardware import Changes, Unavailable, lighting_valid
 from nitronative.io import load_json
+from nitronative.keyboard import ZONES, diagnosis, firmware_marker, light_on
 from nitronative.presets import Presets
 from nitronative.sensors import gpu_sample, read_cpu
 
@@ -164,6 +165,84 @@ class HardwareTests(unittest.TestCase):
         self.assertEqual(self.d.status()["controls"]["lighting"]["value"], "effect:1,4,75,0,255,0,10")
         self.assertFalse(lighting_valid("effect:3,7,100,0,0,0,0"))
         self.assertFalse(lighting_valid("zones:ff0000,ff0000,ff0000,ff0000,180"))
+
+    def test_keyboard_diagnosis_without_backend(self):
+        led = self.sys / "class/leds/input2::capslock"
+        led.mkdir(parents=True)
+        (self.sys / "bus/wmi/devices/7A4DDFE7-5B5D-40B4-8595-4408E0CC7F56-0").mkdir(parents=True)
+        report = diagnosis(self.sys)
+        self.assertIn("WMI de juegos Acer: presente", report)
+        self.assertIn("LED de teclado: ninguno", report)
+        self.assertIn("four_zone_mode: ausente", report)
+        with self.assertRaisesRegex(ValueError, "diagnose"):
+            light_on(self.d.status()["controls"])
+
+    def test_firmware_marker_only_in_formatted_records(self):
+        raw = self.sys / "firmware/dmi/entries/171-0/raw"
+        raw.parent.mkdir(parents=True)
+        raw.write_bytes(bytes((171, 9, 0, 0, 3, 0, 19, 0, 0, 19, 0, 0)))
+        self.assertIn("ausente", firmware_marker(self.sys))
+        raw.write_bytes(bytes((171, 9, 0, 0, 19, 0, 0, 0, 0, 0, 0)))
+        self.assertEqual(firmware_marker(self.sys), "presente")
+        raw.write_bytes(bytes((171, 255, 0, 0, 19)))
+        self.assertIn("sin lectura", firmware_marker(self.sys))
+
+    def test_keyboard_brightness_restore_and_ambiguous_devices(self):
+        root = self.sys / "class/leds"
+        def led(name):
+            path = root / name
+            path.mkdir(parents=True)
+            (path / "brightness").write_text("0")
+            (path / "max_brightness").write_text("3")
+        led("input8::kbd_backlight")
+        led("acer:white:kbd_backlight")
+        request = light_on(self.d.status()["controls"])
+        self.assertEqual(request, {"brightness": "2"})
+        self.d.run(request)
+        self.assertFalse(self.d.changes.journal.exists())
+        self.d.run(request, True)
+        self.d.run({}, True, restore=True)
+        self.assertEqual(self.d.status()["controls"]["brightness"]["value"], "0")
+        led("acer-wmi::kbd_backlight")
+        with self.assertRaises(ValueError):
+            light_on(self.d.status()["controls"])
+
+    def test_keyboard_zones_require_all_four_and_restore(self):
+        for label in ZONES:
+            directory = self.sys / "class/leds" / ("acer-wmi:rgb:kbd_backlight-" + label)
+            directory.mkdir(parents=True)
+            for key, value in {"max_brightness": "255", "multi_index": "red green blue",
+                               "brightness": "0", "multi_intensity": "0 0 0"}.items():
+                (directory / key).write_text(value)
+        (directory / "multi_intensity").write_text("0 127 42")
+        original = self.d.status()["controls"]
+        settings = light_on(original)
+        self.assertEqual(settings["zone1_color"], "255 0 0")
+        self.assertEqual(settings["zone4_color"], "0 127 42")
+        with self.assertRaises(Unavailable):
+            self.d.run({"zone1_color": "300 0 0"}, True)
+        self.d.run(settings)
+        self.assertEqual(original, self.d.status()["controls"])
+        self.d.run(settings, True)
+        self.assertEqual(self.d.status()["controls"]["zone1_brightness"]["value"], "128")
+        self.d.run({}, True, restore=True)
+        self.assertEqual(original, self.d.status()["controls"])
+        (directory / "multi_index").write_text("blue red green")
+        with self.assertRaises(ValueError):
+            light_on(self.d.status()["controls"])
+
+    def test_keyboard_on_from_black_without_ini(self):
+        rgb = self.sys / "bus/platform/devices/acer-wmi/four_zoned_kb"
+        rgb.mkdir(parents=True)
+        (rgb / "four_zone_mode").write_text("0,0,0,0,0,0,0")
+        (rgb / "per_zone_mode").write_text("000000,000000,000000,000000,0")
+        settings = light_on(self.d.status()["controls"])
+        self.assertEqual(settings, {"lighting": "zones:ff0000,ff0000,ff0000,ff0000,100"})
+        self.d.run(settings, True)
+        self.d.run({}, True, restore=True)
+        self.assertTrue((rgb / "per_zone_mode").read_text().strip().endswith(",0"))
+        (rgb / "four_zone_mode").write_text("6,2,0,0,0,0,0")
+        self.assertEqual(light_on(self.d.status()["controls"]), {"lighting": "effect:6,2,100,0,255,0,0"})
 
     def test_battery_threshold(self):
         path = self.sys / "class/power_supply/BAT1/charge_control_end_threshold"

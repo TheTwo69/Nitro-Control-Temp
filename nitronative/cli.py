@@ -6,6 +6,7 @@ from pathlib import Path
 
 from .catalog import import_catalog
 from .demo import Demo
+from .keyboard import diagnosis, light_on
 from .io import load_json, user_dir
 from .presets import EVENTS, Presets
 from .sensors import Sampler
@@ -49,6 +50,10 @@ def parser():
     watch.add_argument("--count", type=int)
     set_cmd = sub.add_parser("set", help="previsualizar o aplicar ajustes")
     set_cmd.add_argument("settings", nargs="+", metavar="clave=valor")
+    keyboard = sub.add_parser("keyboard", help="diagnosticar o encender el teclado")
+    keyboard_cmd = keyboard.add_subparsers(dest="keyboard_action", required=True)
+    keyboard_cmd.add_parser("diagnose", help="leer el equipo local sin instalar el servicio")
+    turn_on = keyboard_cmd.add_parser("on", help="previsualizar el encendido del teclado")
     restore = sub.add_parser("restore", help="restaurar la copia previa a los cambios")
     colors = sub.add_parser("default-colors", help="colores del INI con el brillo estático actual")
     imp = sub.add_parser("import-ini", help="importar solo los INI del modelo, en la cuenta del usuario")
@@ -66,7 +71,7 @@ def parser():
     game = sub.add_parser("game", help="ejecutar un juego con perfil temporal")
     game.add_argument("name")
     game.add_argument("command", nargs=argparse.REMAINDER)
-    for p in (set_cmd, restore, colors, preset, auto, game):
+    for p in (set_cmd, restore, colors, preset, auto, game, turn_on):
         g = p.add_mutually_exclusive_group()
         g.add_argument("--apply", action="store_true", help="solicitar cambio real a polkit")
         g.add_argument("--dry-run", action="store_true", default=argparse.SUPPRESS)
@@ -78,6 +83,11 @@ def main(argv=None):
     apply = getattr(args, "apply", False)
     if apply and args.dry_run:
         raise SystemExit("--apply y --dry-run son excluyentes")
+    if args.cmd == "keyboard" and args.keyboard_action == "diagnose":
+        if args.demo:
+            raise SystemExit("El diagnóstico necesita el teclado real. Quita --demo.")
+        print(diagnosis())
+        return 0
     if args.demo:
         client = Demo()
         config = client.root / "config"
@@ -106,6 +116,16 @@ def main(argv=None):
                 if count == args.count:
                     return 0
                 time.sleep(args.interval)
+        elif cmd == "keyboard":
+            status = client.status()
+            controls = status["controls"]
+            settings = light_on(controls)
+            baseline = {key: controls[key]["value"] for key in settings}
+            if all(baseline[key] == value for key, value in settings.items()):
+                result = {"apply": False, "changes": [], "message":
+                          "El controlador ya indica luz encendida. Si sigue oscuro, comparte el diagnóstico."}
+            else:
+                result = client.run(settings, apply, expected=baseline)
         elif cmd == "set":
             result = client.run(parse_settings(args.settings), apply)
         elif cmd == "restore":

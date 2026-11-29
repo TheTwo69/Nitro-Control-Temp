@@ -15,6 +15,15 @@ def run_gui():
     from PySide6.QtQml import QQmlEngine
     from PySide6.QtWidgets import QApplication
     from nitronative import gui
+    from nitronative.demo import Demo
+    class DemoWithKeyboard(Demo):
+        def __init__(self):
+            super().__init__()
+            led = self.hw.sys / "class/leds/acer::kbd_backlight"
+            led.mkdir(parents=True)
+            (led / "brightness").write_text("0")
+            (led / "max_brightness").write_text("3")
+    gui.Demo = DemoWithKeyboard
     execute = QApplication.exec
     result = []
     def observe(app):
@@ -35,9 +44,21 @@ def run_gui():
                         bridge.confirm()  # Even programmatic activation is blocked during dry-run.
                         assert bridge.client.status()["controls"]["profile"]["value"] == "balanced"
                         assert not window.grabWindow().isNull()
-                        result.append("ok")
-                    finally:
+                        dialog.close()
+                        bridge.keyboardOn()
+                        def check_keyboard():
+                            try:
+                                assert dialog.property("visible")
+                                assert bridge.pending[0] == {"brightness": "2"}
+                                bridge.confirm()
+                                assert bridge.client.status()["controls"]["brightness"]["value"] == "0"
+                                result.append("ok")
+                            finally:
+                                app.quit()
+                        QTimer.singleShot(400, check_keyboard)
+                    except Exception:
                         app.quit()
+                        raise
                 QTimer.singleShot(600, ready)
             except Exception:
                 app.quit()

@@ -28,6 +28,8 @@ ApplicationWindow {
     function fmt(v, digits) { return v === undefined || v === null ? "—" : Number(v).toFixed(digits || 0) }
     function temp(v) { return v === undefined || v === null ? "—" : fmt(fahrenheit ? 32 + 1.8 * v : v) }
     function fieldName(k) {
+        let zone = /^zone([1-4])_(brightness|color)$/.exec(k)
+        if (zone) return "Zona " + zone[1] + (zone[2] === "brightness" ? " · brillo" : " · color RGB")
         return ({profile:"Perfil térmico",fan1:"Ventilador 1",fan2:"Ventilador 2",
             brightness:"Brillo del teclado",lighting:"Iluminación RGB",backlight_timeout:"Temporizador del teclado",
             charge_end:"Fin de carga (%)",
@@ -199,6 +201,18 @@ ApplicationWindow {
                 id: conf; clip: true; contentWidth: availableWidth
                 ColumnLayout { width:conf.availableWidth; spacing:10
                     Label { text:"Ajustes del equipo"; font.pixelSize:21; font.bold:true }
+                    Button {
+                        text: "Encender teclado…"
+                        visible: Boolean((win.settings.lighting || {}).available || (win.settings.brightness || {}).available
+                            || [1,2,3,4].every(i => (win.settings["zone"+i+"_color"] || {}).available
+                                               && (win.settings["zone"+i+"_brightness"] || {}).available))
+                        onClicked: controller.keyboardOn()
+                    }
+                    Label {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; color: win.muted
+                        visible: !!win.info.dmi && !win.settings.lighting && !win.settings.brightness && !win.settings.zone1_color
+                        text: "Sin control de luz del teclado. Consulta las interfaces con nitrosensectl keyboard diagnose."
+                    }
                     Repeater { model: win.controlKeys
                         delegate: Card {
                             id: controlCard
@@ -218,7 +232,7 @@ ApplicationWindow {
                                         text:win.label(controlCard.modelData,modelData) }
                                     Component.onCompleted: currentIndex=Math.max(0,model.indexOf(controlCard.cfg.value)) }
                                 TextField { id:customValue; visible:controlCard.cfg.available && !pick.visible
-                                    placeholderText:controlCard.cfg.rgb ? "zones:… / effect:…" : "0–"+controlCard.cfg.max; Layout.preferredWidth:165 }
+                                    placeholderText:controlCard.cfg.rgb ? "zones:… / effect:…" : (controlCard.modelData.endsWith("_color") ? "R G B (0–255)" : "0–"+controlCard.cfg.max); Layout.preferredWidth:165 }
                                 Button { text:"Previsualizar"; enabled:controlCard.cfg.available
                                     onClicked:controller.plan(controlCard.modelData,pick.visible?pick.currentText:customValue.text.trim()) }
                             }

@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .catalog import MODEL
+from .keyboard import single_level_leds, zone_leds
 from .io import load_json, number, read, save_json
 
 PROFILES = ("low-power", "quiet", "balanced", "balanced-performance", "performance")
@@ -40,7 +41,7 @@ def lighting_valid(value):
     if kind != "effect" or not re.fullmatch(r"[0-9]+(?:,[0-9]+){6}", text):
         return False
     mode, speed, bright, direction, r, g, b = map(int, text.split(","))
-    if not (1 <= mode <= 5 and speed <= 9 and bright <= 100 and max(r, g, b) <= 255):
+    if not (1 <= mode <= 7 and speed <= 9 and bright <= 100 and max(r, g, b) <= 255):
         return False
     if mode in (2, 3) and (r or g or b):
         return False
@@ -59,6 +60,10 @@ class Setting:
     def accepts(self, value):
         if not isinstance(value, str) or len(value) > 64:
             return False
+        if self.path.name == "multi_intensity":
+            channels = value.split(" ")
+            return len(channels) == 3 and all(re.fullmatch(r"0|[1-9][0-9]{0,2}", c)
+                                              and int(c) <= 255 for c in channels)
         if self.rgb:
             return lighting_valid(value)
         if self.ceiling is not None:
@@ -91,6 +96,10 @@ class Hardware:
             setting = Setting(path, read(path), tuple(choices), ceiling, reason, rgb)
             if setting.current is None:
                 setting.reason = "El controlador devuelve un error de lectura"
+            elif path.name == "multi_intensity":
+                setting.current = " ".join(setting.current.split())
+                if not setting.accepts(setting.current):
+                    setting.reason = "El color actual no se puede restaurar"
             elif not setting.accepts(setting.current):
                 setting.reason = "El estado actual carece de una restauración validada"
             controls[key] = setting
@@ -108,8 +117,10 @@ class Hardware:
                 reason = None if rpm is not None else "Sin lectura del tacómetro"
                 add(f"fan{i}", d / f"pwm{i}_enable", ("2", "0"), reason=reason)
             break
-        leds = [p for p in (sys / "class/leds").glob("*::kbd_backlight")
-                if p.name.split(":")[0].lower() in ("acer", "acer-wmi")]
+        for i, zone in enumerate(zone_leds(sys), 1):
+            add(f"zone{i}_color", zone / "multi_intensity")
+            add(f"zone{i}_brightness", zone / "brightness", ceiling=255)
+        leds = single_level_leds(sys)
         if len(leds) == 1:
             maximum = number(leds[0] / "max_brightness")
             if maximum is not None and 0 < maximum <= 65535:

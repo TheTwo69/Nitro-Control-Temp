@@ -13,6 +13,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 from .cli import decorate
 from .demo import Demo
 from .io import user_dir
+from .keyboard import light_on
 from .sensors import Sampler
 from .presets import Presets
 
@@ -59,16 +60,25 @@ class Bridge(QObject):
         self.start({key: value}, False)
 
     @Slot()
+    def keyboardOn(self):
+        try:
+            controls = self.data.get("controls", {})
+            settings = light_on(controls)
+            self.start(settings, False, {key: controls[key]["value"] for key in settings})
+        except ValueError as exc:
+            self.notice.emit(str(exc))
+
+    @Slot()
     def restore(self):
         self.start({}, True)
 
-    def start(self, settings, restore):
+    def start(self, settings, restore, expected=None):
         if self.applying:
             return
         self.applying = True
         self.pending = None
         def calculate():
-            result = self.client.run(settings, False, restore)
+            result = self.client.run(settings, False, restore, expected)
             return settings, restore, result
         self.submit("preview", calculate)
 

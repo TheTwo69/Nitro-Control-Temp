@@ -1,5 +1,5 @@
 pkgname=nitro-native
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc='Monitor nativo y control por capacidades para el Acer Nitro AN515-58'
 arch=('any')

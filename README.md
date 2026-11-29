@@ -1,4 +1,4 @@
-# Nitro Native 0.1.0
+# Nitro Native 0.1.1
 
 Centro de control nativo para el **Acer Nitro 5 AN515-58** en **CachyOS y KDE Wayland**. La GUI Qt 6/QML y `nitrosensectl` funcionan como usuario. El servicio de sistema usa D-Bus y polkit para los cambios. El paquete contiene código propio y ningún binario, imagen o INI de Acer.
 
@@ -20,9 +20,23 @@ Las curvas manuales por temperatura necesitarían un modo PWM recuperable y una 
 
 **Fuera del perfil del modelo:** tercer ventilador, RGB por tecla y perfiles de OC de CPU. Los efectos de audio propietarios, las macros globales, MUX, indicadores de color Nitro/Turbo, sincronización con juegos de Planet9 y los clientes o actualizadores de Windows tampoco forman parte de esta versión. Para audio hay presets en PipeWire/EasyEffects. Para aplicaciones y actualizaciones se usa pacman. Planet9 puede abrirse en el navegador. El [informe técnico](docs/analisis.md) distingue las funciones del paquete Windows de los controles que realmente presenta esta versión.
 
+## Si el teclado está apagado
+
+Desde el código fuente puedes consultar el teclado físico con Python. Funciona antes de instalar la aplicación, incluso sin Qt ni D-Bus.
+
+```sh
+python3 nitronative/keyboard.py
+```
+
+Si tienes instalada la versión 0.1.1, usa `nitrosensectl keyboard diagnose`. La salida indica el controlador, los LED de teclado y los atributos de cuatro zonas que devolvieron datos. El GUID de juegos y el indicador RGB del firmware son pistas de identificación. Para encender el teclado desde Linux hace falta una interfaz de luz disponible.
+
+En **Controles → Encender teclado…** puedes previsualizar los cambios. En la terminal usa primero `nitrosensectl keyboard on --dry-run`. Si el plan muestra los valores esperados, `nitrosensectl keyboard on --apply` solicita autorización y relee el estado. La operación usa el LED de brillo Acer, las cuatro zonas LED multicolor con canales RGB o la interfaz de Linuwu-Sense, según lo que exponga el controlador. Para un teclado negro con cuatro zonas de Linuwu usa rojo al 100 %. Para las zonas LED nativas usa al menos la mitad del brillo y da color rojo a las zonas negras. Los colores ya visibles se conservan. El encendido funciona sin importar ningún INI. Para volver a la copia anterior de los controles modificados, previsualiza `nitrosensectl restore --dry-run` y revisa la lista antes de aplicar con `--apply`.
+
+Si ambas interfaces faltan y tampoco responde el atajo de aumento de luz, comprueba si las teclas se iluminan al encender el portátil, antes de entrar en KDE. El controlador de Linux 7.3 publicado por upstream carece de las cuatro zonas LED. El parche propuesto para este modelo y Linuwu-Sense implementan dos interfaces distintas. La compatibilidad del módulo comunitario con la compilación exacta de CachyOS y la variante física de teclado requiere verificación. [Linux 7.3](https://github.com/torvalds/linux/blob/v7.3/drivers/platform/x86/acer-wmi.c) · [Parche de cuatro zonas](https://lkml.iu.edu/2611.1/21570.html) · [Linuwu-Sense](https://github.com/0x7375646F/Linuwu-Sense/tree/4483b6c38b9bb963ac9ada9ca476578e0c63cc08)
+
 ## Primer inicio en CachyOS
 
-Extrae el ZIP de **Nitro Native** y abre una terminal dentro de la carpeta `nitro-native-0.1.0`, donde verás `PKGBUILD` e `install.sh`. Si el extractor no conserva el bit ejecutable puedes llamar a los scripts con `bash`.
+Extrae el ZIP de **Nitro Native** y abre una terminal dentro de la carpeta `nitro-native-0.1.1`, donde verás `PKGBUILD` e `install.sh`. Si el extractor no conserva el bit ejecutable puedes llamar a los scripts con `bash`.
 
 1. Revisa el plan y ejecuta las pruebas de hardware simulado. Funciona con Python 3, sin instalar el paquete.
 
@@ -38,7 +52,7 @@ Extrae el ZIP de **Nitro Native** y abre una terminal dentro de la carpeta `nitr
    bash install.sh --install
    ```
 
-   Si eliges el paquete preconstruido incluido en la distribución, comprueba primero que has recibido el archivo esperado con `sha256sum -c SHA256SUMS` desde la carpeta que incluye ese archivo. Puedes instalar el paquete con `sudo pacman -U ./nitro-native-0.1.0-1-any.pkg.tar.zst` desde esa misma carpeta. Usa una sola vía de instalación.
+   Si eliges el paquete preconstruido incluido en la distribución, comprueba primero que has recibido el archivo esperado con `sha256sum -c SHA256SUMS` desde la carpeta que incluye ese archivo. Puedes instalar el paquete con `sudo pacman -U ./nitro-native-0.1.1-1-any.pkg.tar.zst` desde esa misma carpeta. Usa una sola vía de instalación.
 
 3. Abre el monitor sobre tu equipo con las escrituras deshabilitadas. D-Bus activa el servicio de sistema bajo demanda. También puedes iniciar la aplicación desde el menú de KDE.
 
