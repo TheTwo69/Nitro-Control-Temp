@@ -1,7 +1,9 @@
 """Keyboard discovery. Running this file directly only reads local sysfs."""
+import os
 from pathlib import Path
 import platform
 import re
+import subprocess
 
 
 ZONES = ("left", "center-left", "center-right", "right")
@@ -84,6 +86,57 @@ def diagnosis(sys=Path("/sys")):
         path = group / name
         rows.append((name, (read_text(path) or "error de lectura") if path.exists() else "ausente"))
     return "\n".join(f"{key}: {value}" for key, value in rows)
+
+
+RGB_HELPER = Path("/usr/lib/nitro-native/rgb/sesion.py")
+LOGIN_APP = Path("/usr/local/lib/nitro-rgb-login")
+
+
+def color_backend(controls, model, allow_login=True):
+    if (allow_login and model == "Nitro AN515-58" and platform.release() == "7.3.6-3-cachyos"
+            and RGB_HELPER.is_file() and (LOGIN_APP / "linuwu_sense.ko").is_file()
+            and read_text(LOGIN_APP / "uid") == str(os.getuid())):
+        return "login"
+    if controls.get("lighting", {}).get("available"):
+        return "lighting"
+    if all(controls.get(f"zone{i}_{field}", {}).get("available") for i in range(1, 5)
+           for field in ("color", "brightness")):
+        return "zones"
+    return ""
+
+
+def normalize_color(value):
+    if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+        raise ValueError("Elige un color RGB válido.")
+    return value[1:].lower()
+
+
+def color_settings(backend, rgb, controls):
+    code = normalize_color(rgb)
+    if backend == "lighting":
+        return {"lighting": "zones:" + ",".join([code] * 4 + ["100"])}
+    if backend == "zones":
+        channels = " ".join(str(int(code[i:i + 2], 16)) for i in (0, 2, 4))
+        settings = {}
+        for i in range(1, 5):
+            settings[f"zone{i}_color"] = channels
+            key = f"zone{i}_brightness"
+            current = controls[key]["value"]
+            settings[key] = current if int(current) > 0 else "128"
+        return settings
+    raise ValueError("El controlador no ofrece color RGB.")
+
+
+def login_color(rgb, apply=False):
+    code = normalize_color(rgb)
+    args = (["/usr/bin/pkexec", str(RGB_HELPER), "color", code] if apply else
+            ["/usr/bin/python3", "-I", str(RGB_HELPER.with_name("prueba.py")), "on", "--dry-run", "--color", code])
+    result = subprocess.run(args, text=True, capture_output=True, check=False)
+    if result.returncode:
+        if apply and result.returncode in (126, 127):
+            raise ValueError("Polkit no autorizó el cambio de color.")
+        details = (result.stderr or result.stdout).strip().splitlines()
+        raise ValueError(details[-1] if details else "No se pudo cambiar el color del teclado.")
 
 
 def light_on(controls):

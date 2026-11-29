@@ -74,3 +74,20 @@ class SessionTests(unittest.TestCase):
                 patch.object(sesion, "enrolled"), patch.object(sesion, "run") as run:
             sesion.main()
         run.assert_called_once_with("/usr/bin/systemctl", "--user", "disable", "--now", sesion.UNIT)
+
+    def test_color_requires_matching_graphical_account_and_valid_input(self):
+        with tempfile.TemporaryDirectory() as temp:
+            owner = Path(temp) / "uid"
+            owner.write_text("1000")
+            with patch.object(sesion, "OWNER", owner), patch.object(os, "geteuid", return_value=0), \
+                    patch.dict(os.environ, PKEXEC_UID="1000"), patch.object(sesion, "graphical", return_value=True), \
+                    patch.object(sesion, "run") as run, patch.object(sys, "argv", ["sesion.py", "color", "A1b2C3"]):
+                sesion.main()
+                run.assert_called_once_with("/usr/bin/python3", "-I", str(sesion.HERE / "prueba.py"),
+                                            "on", "--apply", "--color", "a1b2c3")
+                run.reset_mock()
+                with patch.dict(os.environ, PKEXEC_UID="1001"), self.assertRaises(ValueError):
+                    sesion.main()
+                with patch.object(sys, "argv", ["sesion.py", "color", "1234"]), self.assertRaises(ValueError):
+                    sesion.main()
+                run.assert_not_called()

@@ -19,3 +19,5 @@ La lectura remitida por el propietario confirma DMI, BIOS V2.21, GPU, el perfil 
 | Juego | Probar inicialmente con la simulación del envoltorio y un ejecutable inocuo. | Respeta argumentos, espera al hijo y, en una prueba autorizada, restaura el perfil si sigue vigente. |
 
 Si un control informa fallo, conserva su lectura y el registro de la unidad. No hace falta forzar PWM, cargar módulos ni escribir en el EC para completar las pruebas de lectura.
+
+Para comprobar el selector, elige un color fácilmente distinguible del inicial, por ejemplo azul, en Controles. Comprueba que la vista previa conserva el estado, que Aplicar cambia las teclas, que `acer_wmi` vuelve a estar activo y que el siguiente inicio de KDE usa ese mismo color.

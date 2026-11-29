@@ -12,8 +12,8 @@ from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from .cli import decorate
 from .demo import Demo
-from .io import user_dir
-from .keyboard import light_on
+from .io import load_json, save_json, user_dir
+from .keyboard import color_backend, color_settings, light_on, login_color, normalize_color
 from .sensors import Sampler
 from .presets import Presets
 
@@ -29,7 +29,13 @@ class Bridge(QObject):
         self.read_only = read_only
         self.pool = ThreadPoolExecutor(max_workers=1)
         self.data = {}
+        self.color_plan = None
+        try:
+            self.last_color = "#" + normalize_color(load_json(config / "keyboard-color.json", "#a00000"))
+        except (OSError, ValueError):
+            self.last_color = "#a00000"
         self.busy = False
+        self.stopped = False
         self.applying = False
         self.pending = None
         self.sampler_timer = QTimer(self, interval=2000)
@@ -42,6 +48,8 @@ class Bridge(QObject):
         return self.data
 
     def submit(self, kind, fn):
+        if self.stopped:
+            return
         def work():
             try:
                 self.delivered.emit(fn(), kind)
@@ -53,7 +61,13 @@ class Bridge(QObject):
     def poll(self):
         if not self.busy and not self.applying:
             self.busy = True
-            self.submit("sample", lambda: decorate(self.client.status(), self.sample(), self.config))
+            def sample():
+                status = decorate(self.client.status(), self.sample(), self.config)
+                status["color_backend"] = color_backend(status["controls"], status["dmi"]["product_name"],
+                                                        allow_login=not isinstance(self.client, Demo))
+                status["chosen_color"] = self.last_color
+                return status
+            self.submit("sample", sample)
 
     @Slot(str, str)
     def plan(self, key, value):
@@ -68,6 +82,26 @@ class Bridge(QObject):
         except ValueError as exc:
             self.notice.emit(str(exc))
 
+    @Slot(str)
+    def planColor(self, rgb):
+        if self.applying:
+            return
+        self.pending = self.color_plan = None
+        self.applying = True
+        backend = self.data.get("color_backend", "")
+        controls = self.data.get("controls", {})
+        def calculate():
+            color = "#" + normalize_color(rgb)
+            settings, expected = {}, {}
+            if backend == "login":
+                login_color(color)
+            else:
+                settings = color_settings(backend, color, controls)
+                plan = self.client.run(settings, False)
+                expected = {s["control"]: s["before"] for s in plan["changes"]}
+            return backend, color, settings, expected
+        self.submit("color-preview", calculate)
+
     @Slot()
     def restore(self):
         self.start({}, True)
@@ -76,7 +110,7 @@ class Bridge(QObject):
         if self.applying:
             return
         self.applying = True
-        self.pending = None
+        self.pending = self.color_plan = None
         def calculate():
             result = self.client.run(settings, False, restore, expected)
             return settings, restore, result
@@ -84,7 +118,20 @@ class Bridge(QObject):
 
     @Slot()
     def confirm(self):
-        if self.pending and not self.applying and not self.read_only:
+        if self.read_only or self.applying:
+            return
+        if self.color_plan:
+            backend, color, settings, expected = self.color_plan
+            self.color_plan = None
+            self.applying = True
+            def apply():
+                if backend == "login":
+                    login_color(color, apply=True)
+                else:
+                    self.client.run(settings, True, expected=expected)
+                return color
+            self.submit("color-applied", apply)
+        elif self.pending:
             settings, restore, plan = self.pending
             expected = {s["control"]: s["before"] for s in plan["changes"]}
             self.pending = None
@@ -102,6 +149,24 @@ class Bridge(QObject):
         elif kind == "sample":
             self.data = result
             self.changed.emit()
+        elif kind == "color-preview":
+            self.color_plan = result
+            backend, color, _, _ = result
+            message = f"Aplicar {color.upper()} a todo el teclado."
+            if backend == "login":
+                message += " KDE usará este color al iniciar sesión si el encendido automático está activo."
+            self.preview.emit(message)
+        elif kind == "color-applied":
+            self.last_color = result
+            self.data["chosen_color"] = result
+            self.changed.emit()
+            try:
+                save_json(self.config / "keyboard-color.json", result)
+            except OSError:
+                self.notice.emit("Color aplicado. No se pudo guardar la muestra local.")
+            else:
+                self.notice.emit(f"Color {result.upper()} confirmado por el controlador.")
+            self.poll()
         elif kind == "preview":
             self.pending = result
             lines = [f"{s['control']}   {s['before']} → {s['after']}" for s in result[2]["changes"]
@@ -139,6 +204,7 @@ class Bridge(QObject):
 
     @Slot()
     def stop(self):
+        self.stopped = True
         self.sampler_timer.stop()
         self.pool.shutdown(wait=True, cancel_futures=True)
 
@@ -167,6 +233,10 @@ def main(argv=None):
     QQuickStyle.setStyle("Material")
     if args.demo:
         client = Demo()
+        rgb = client.hw.sys / "bus/platform/devices/acer-wmi/four_zoned_kb"
+        rgb.mkdir(exist_ok=True, parents=True)
+        (rgb / "four_zone_mode").write_text("0,0,100,0,0,0,0")
+        (rgb / "per_zone_mode").write_text("a00000,a00000,a00000,a00000,100")
         bridge = Bridge(client, client.sample, client.root / "config", args.dry_run)
     else:
         from .bus import Remote

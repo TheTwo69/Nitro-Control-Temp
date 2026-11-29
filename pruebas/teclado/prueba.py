@@ -22,6 +22,8 @@ WORK = Path("/run/nitro-rgb-temporal")
 STATE = WORK / "estado.json"
 STAGED = WORK / "linuwu_sense.ko"
 SOURCE = Path(__file__).resolve().with_name("linuwu_sense.ko")
+if SOURCE.parent == Path("/usr/lib/nitro-native/rgb"):
+    SOURCE = Path("/usr/local/lib/nitro-rgb-login/linuwu_sense.ko")
 PROFILE = SYS / "firmware/acpi/platform_profile"
 BACKUP = Path("/var/lib/nitro-rgb-login/original.json")
 
@@ -153,6 +155,10 @@ def recover():
     require(read(PROFILE) == state["profile"], "El perfil térmico no coincide con el inicial.")
     if "light" in state and not state.get("confirmed"):
         require(state.get("rgb_restored"), light_error or "No se confirmó la restauración del teclado.")
+    if "selected_color" in state and state.get("confirmed") == "on":
+        saved = json.loads(BACKUP.read_text())
+        saved["color"] = state["selected_color"]
+        journal(saved, BACKUP)
     if state.get("confirmed") == "restore":
         BACKUP.unlink(missing_ok=True)
     STATE.unlink()
@@ -160,7 +166,12 @@ def recover():
     print("Controlador acer_wmi y perfil inicial confirmados.", flush=True)
 
 
-def worker(action="pulse"):
+def rgb_code(value):
+    require(isinstance(value, str) and re.fullmatch("[a-fA-F0-9]{6}", value), "Usa un color RGB de seis cifras.")
+    return value.lower()
+
+
+def worker(action="pulse", color=None):
     require(os.geteuid() == 0, "La fase de carga requiere autorización.")
     WORK.mkdir(exist_ok=True, mode=0o700)
     require(not STATE.exists(), "Prueba interrumpida. Usa --recover antes de continuar.")
@@ -174,6 +185,11 @@ def worker(action="pulse"):
         if BACKUP.exists():
             saved = json.loads(BACKUP.read_text())
             require(saved["bios"] == bios, "La copia RGB pertenece a otra versión de BIOS.")
+    if color is not None:
+        require(action == "on", "El color solo se admite para encender el teclado.")
+    chosen = "a00000"
+    if action == "on":
+        chosen = rgb_code(color if color is not None else (saved or {}).get("color", chosen))
     records = (SYS / "firmware/dmi/entries").glob("171-*/raw")
     marker = False
     for record in records:
@@ -225,14 +241,17 @@ def worker(action="pulse"):
         state.update(light=original, static=static)
         journal(state)
         if static:
-            pulse = "a00000,a00000,a00000,a00000,100"
+            pulse = ",".join([chosen] * 4 + ["100"])
             put(ZONES, pulse)
-            require(read(ZONES).lower() == pulse, "El firmware no confirmó el rojo en las cuatro zonas.")
+            require(read(ZONES).lower() == pulse, "El firmware no confirmó el color en las cuatro zonas.")
         else:
-            pulse = "1,4,100,0,160,0,0"
+            channels = [str(int(chosen[i:i+2], 16)) for i in (0, 2, 4)]
+            pulse = ",".join(["1", "4", "100", "0", *channels])
             put(MODE, pulse)
             require(read(MODE) == pulse, "El firmware no confirmó el efecto rojo.")
         if action == "on":
+            if color is not None:
+                state["selected_color"] = chosen
             state["confirmed"] = "on"
             journal(state)
             print("El firmware confirmó el encendido del teclado.", flush=True)
@@ -249,9 +268,13 @@ def main():
     group = parser.add_mutually_exclusive_group()
     for name in ("dry-run", "apply", "recover"):
         group.add_argument("--" + name, action="store_true")
+    parser.add_argument("--color", metavar="RRGGBB")
     args = parser.parse_args()
+    if args.color is not None:
+        require(args.action in ("on", "worker-on"), "Elige la acción on para aplicar color.")
+        args.color = rgb_code(args.color)
     if args.action in ("worker", "worker-on", "worker-restore"):
-        worker({"worker": "pulse", "worker-on": "on", "worker-restore": "restore"}[args.action])
+        worker({"worker": "pulse", "worker-on": "on", "worker-restore": "restore"}[args.action], args.color)
     elif args.action == "cleanup":
         require(os.geteuid() == 0, "Se requiere autorización para recuperar.")
         recover()
@@ -270,7 +293,8 @@ def main():
             if args.apply:
                 cmd.append("--property=ExecStopPost=/usr/bin/python3 -I /run/nitro-rgb-temporal/runner.py cleanup")
             action = {None: "worker", "on": "worker-on", "restore": "worker-restore"}[args.action]
-            call(*cmd, "/usr/bin/python3", "-I", script, "cleanup" if args.recover else action)
+            color_args = ["--color", args.color] if args.color is not None else []
+            call(*cmd, "/usr/bin/python3", "-I", script, "cleanup" if args.recover else action, *color_args)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ from nitronative.catalog import MODEL, import_catalog
 from nitronative.demo import Demo
 from nitronative.hardware import Changes, Unavailable, lighting_valid
 from nitronative.io import load_json
-from nitronative.keyboard import ZONES, diagnosis, firmware_marker, light_on
+from nitronative.keyboard import ZONES, color_backend, color_settings, diagnosis, firmware_marker, light_on, login_color
 from nitronative.presets import Presets
 from nitronative.sensors import gpu_sample, read_cpu
 
@@ -230,6 +230,36 @@ class HardwareTests(unittest.TestCase):
         (directory / "multi_index").write_text("blue red green")
         with self.assertRaises(ValueError):
             light_on(self.d.status()["controls"])
+
+    def test_color_backend_and_channel_order(self):
+        controls = {f"zone{i}_{field}": {"available": True, "value": "49"} for i in range(1, 5)
+                    for field in ("color", "brightness")}
+        self.assertEqual(color_backend(controls, MODEL, allow_login=False), "zones")
+        controls["zone4_brightness"]["value"] = "0"
+        settings = color_settings("zones", "#0180FE", controls)
+        self.assertEqual(len(settings), 8)
+        self.assertEqual(settings["zone3_color"], "1 128 254")
+        self.assertEqual(settings["zone1_brightness"], "49")
+        self.assertEqual(settings["zone4_brightness"], "128")
+        del controls["zone3_color"]
+        self.assertFalse(color_backend(controls, MODEL, allow_login=False))
+
+    def test_login_color_preview_and_authentication(self):
+        with patch("nitronative.keyboard.subprocess.run") as run:
+            run.return_value.returncode = 0
+            login_color("#80a0FF")
+            self.assertIn("--dry-run", run.call_args.args[0])
+            self.assertNotIn("/usr/bin/pkexec", run.call_args.args[0])
+            login_color("#80a0FF", apply=True)
+            self.assertEqual(run.call_args.args[0],
+                             ["/usr/bin/pkexec", "/usr/lib/nitro-native/rgb/sesion.py", "color", "80a0ff"])
+            run.return_value.returncode = 126
+            with self.assertRaisesRegex(ValueError, "Polkit"):
+                login_color("#80a0FF", apply=True)
+            run.reset_mock()
+            with self.assertRaises(ValueError):
+                login_color("invalid", apply=True)
+            run.assert_not_called()
 
     def test_keyboard_on_from_black_without_ini(self):
         rgb = self.sys / "bus/platform/devices/acer-wmi/four_zoned_kb"

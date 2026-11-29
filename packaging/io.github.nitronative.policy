@@ -7,4 +7,11 @@
     <message>Autoriza a Nitro Native para cambiar los ajustes del equipo</message>
     <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin</allow_active></defaults>
   </action>
+  <action id="io.github.nitronative.keyboard-color">
+    <description>Aplicar el color seleccionado al teclado Acer</description>
+    <message>Autoriza a Nitro Native para cambiar el color del teclado</message>
+    <defaults><allow_any>no</allow_any><allow_inactive>no</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/nitro-native/rgb/sesion.py</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">color</annotate>
+  </action>
 </policyconfig>

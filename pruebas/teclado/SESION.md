@@ -14,6 +14,10 @@ python3 -I sesion.py --install
 
 La vista previa consulta la sesión del escritorio, el modelo, el kernel y el controlador. La instalación pide sudo para copiar el módulo y los programas a `/usr/local/lib/nitro-rgb-login/`, colocar las unidades de systemd y autorizar mediante polkit el inicio de una unidad de sistema específica para esta cuenta. Se prueba el servicio en la sesión actual antes de habilitarlo para las siguientes. En cada ejecución comprueba la sesión gráfica local activa, guarda el primer estado RGB recuperable, releva brevemente al controlador Acer, verifica el color y recarga `acer_wmi`. Los atajos y tacómetros de Acer pueden dejar de responder durante ese breve relevo. El temporizador de inactividad sigue bajo el control del firmware.
 
+## Elegir el color
+
+Con el complemento instalado, actualiza Nitro Native a 0.1.2 y abre **Controles → Color del teclado → Elegir color…**. Tras confirmar, la aplicación guarda en la copia protegida del complemento el nuevo color para futuros inicios de sesión. Las instalaciones anteriores usan rojo hasta la primera selección. El paquete actualiza la ejecución de la unidad de KDE mediante un archivo de configuración de systemd y conserva el módulo ya instalado. [Aplicación para CachyOS](https://github.com/TheTwo69/Nitro-Control-Temp/releases/tag/v0.1.2)
+
 ## Comprobar en el portátil
 
 1. Tras instalar, espera más de ocho segundos y observa si vuelve el controlador original. Guarda el trabajo, cierra la sesión y entra otra vez en KDE para comprobar el encendido automático.

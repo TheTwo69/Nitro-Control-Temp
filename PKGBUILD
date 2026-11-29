@@ -1,5 +1,5 @@
 pkgname=nitro-native
-pkgver=0.1.1
+pkgver=0.1.2
 pkgrel=1
 pkgdesc='Monitor nativo y control por capacidades para el Acer Nitro AN515-58'
 arch=('any')
@@ -13,7 +13,7 @@ sha256sums=()
 prepare() {
     # This PKGBUILD builds the local source directory distributed together with it.
     mkdir -p "$srcdir/nitro-native"
-    cp -R "$startdir"/{bin,nitronative,packaging,tests,docs,install.sh,README.md,LICENSE} "$srcdir/nitro-native/"
+    cp -R "$startdir"/{bin,nitronative,packaging,tests,docs,pruebas,install.sh,README.md,LICENSE} "$srcdir/nitro-native/"
 }
 
 check() {

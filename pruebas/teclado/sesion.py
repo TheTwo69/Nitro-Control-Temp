@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/usr/bin/python3 -I
 """Install the keyboard action for one local graphical login on CachyOS."""
 import argparse
 import hashlib
@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import pwd
+import re
 import shutil
 import subprocess
 import sys
@@ -137,6 +138,14 @@ def system_action(action):
 
 
 def main():
+    if sys.argv[1:2] == ["color"]:
+        require(os.geteuid() == 0 and "PKEXEC_UID" in os.environ, "El cambio de color requiere polkit.")
+        uid = int(os.environ["PKEXEC_UID"])
+        require(uid > 0 and OWNER.is_file() and OWNER.read_text().strip() == str(uid) and graphical(uid),
+                "Elige el color desde la cuenta de KDE asociada al teclado.")
+        require(len(sys.argv) == 3 and re.fullmatch("[0-9a-fA-F]{6}", sys.argv[2]), "Color RGB inválido.")
+        run("/usr/bin/python3", "-I", str(HERE / "prueba.py"), "on", "--apply", "--color", sys.argv[2].lower())
+        return
     parser = argparse.ArgumentParser(description="Iluminación automática del teclado en KDE")
     group = parser.add_mutually_exclusive_group()
     for flag in ("dry-run", "install", "disable", "uninstall"):
@@ -148,7 +157,7 @@ def main():
         uid = int(OWNER.read_text())
         for attempt in range(10):
             if graphical(uid):
-                run("/usr/bin/python3", "-I", str(APP / "prueba.py"), "on", "--apply")
+                run("/usr/bin/python3", "-I", str(HERE / "prueba.py"), "on", "--apply")
                 return
             if attempt < 9:
                 time.sleep(1)

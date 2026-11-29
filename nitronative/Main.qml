@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Dialogs as Dialogs
 import QtQuick.Controls.Material
 import QtQuick.Layouts
 
@@ -61,6 +62,11 @@ ApplicationWindow {
         }
         function onNotice(msg) { feedback.text=msg; notice.open() }
         function onPreview(msg) { proposal.text=msg; confirm.open() }
+    }
+    Dialogs.ColorDialog {
+        id: keyboardPicker; objectName: "keyboardColorDialog"
+        title: "Elegir color del teclado"
+        onAccepted: controller.planColor(selectedColor.toString())
     }
     Dialog {
         id: confirm; anchors.centerIn: parent; modal: true
@@ -201,6 +207,31 @@ ApplicationWindow {
                 id: conf; clip: true; contentWidth: availableWidth
                 ColumnLayout { width:conf.availableWidth; spacing:10
                     Label { text:"Ajustes del equipo"; font.pixelSize:21; font.bold:true }
+                    Card {
+                        objectName: "keyboardColorCard"
+                        visible: Boolean(win.info.color_backend)
+                        Layout.fillWidth: true; implicitHeight: 68
+                        RowLayout {
+                            anchors.fill: parent; anchors.margins: 14; spacing: 12
+                            Rectangle {
+                                Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 6
+                                color: win.info.chosen_color || "#a00000"
+                                border.color: "#a9a9ab"
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 2
+                                Label { text: "Color del teclado"; font.bold: true }
+                                Label { text: (win.info.chosen_color || "#a00000").toUpperCase(); color: win.muted }
+                            }
+                            Button {
+                                objectName: "chooseKeyboardColor"; text: "Elegir color…"
+                                onClicked: {
+                                    keyboardPicker.selectedColor = win.info.chosen_color || "#a00000"
+                                    keyboardPicker.open()
+                                }
+                            }
+                        }
+                    }
                     Button {
                         text: "Encender teclado…"
                         visible: Boolean((win.settings.lighting || {}).available || (win.settings.brightness || {}).available
@@ -210,7 +241,7 @@ ApplicationWindow {
                     }
                     Label {
                         Layout.fillWidth: true; wrapMode: Text.Wrap; color: win.muted
-                        visible: !!win.info.dmi && !win.settings.lighting && !win.settings.brightness && !win.settings.zone1_color
+                        visible: !!win.info.dmi && !win.info.color_backend && !win.settings.lighting && !win.settings.brightness && !win.settings.zone1_color
                         text: "Sin control de luz del teclado. Consulta las interfaces con nitrosensectl keyboard diagnose."
                     }
                     Repeater { model: win.controlKeys

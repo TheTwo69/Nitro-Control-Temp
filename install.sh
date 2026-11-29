@@ -17,6 +17,9 @@ case "${1:---dry-run}" in
         [[ $dest == /* && $(realpath -m -- "$dest") != / ]] || exit 2
         install -d "$dest/usr/lib/nitro-native/nitronative"
         install -m644 nitronative/*.py nitronative/*.qml "$dest/usr/lib/nitro-native/nitronative/"
+        install -Dm644 pruebas/teclado/prueba.py "$dest/usr/lib/nitro-native/rgb/prueba.py"
+        install -Dm755 pruebas/teclado/sesion.py "$dest/usr/lib/nitro-native/rgb/sesion.py"
+        install -Dm644 packaging/nitro-rgb-color.conf "$dest/usr/lib/systemd/system/nitro-rgb-login.service.d/20-nitro-native-color.conf"
         install -Dm644 packaging/service.py "$dest/usr/lib/nitro-native/service.py"
         for tool in nitro-native nitrosensectl; do install -Dm755 "bin/$tool" "$dest/usr/bin/$tool"; done
         install -Dm644 packaging/nitro-native.service "$dest/usr/lib/systemd/system/nitro-native.service"

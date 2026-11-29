@@ -1,4 +1,4 @@
-# Nitro Native 0.1.1
+# Nitro Native 0.1.2
 
 Centro de control nativo para el **Acer Nitro 5 AN515-58** en **CachyOS y KDE Wayland**. La GUI Qt 6/QML y `nitrosensectl` funcionan como usuario. El servicio de sistema usa D-Bus y polkit para los cambios. El paquete contiene código propio y ningún binario, imagen o INI de Acer.
 
@@ -20,6 +20,12 @@ Las curvas manuales por temperatura necesitarían un modo PWM recuperable y una 
 
 **Fuera del perfil del modelo:** tercer ventilador, RGB por tecla y perfiles de OC de CPU. Los efectos de audio propietarios, las macros globales, MUX, indicadores de color Nitro/Turbo, sincronización con juegos de Planet9 y los clientes o actualizadores de Windows tampoco forman parte de esta versión. Para audio hay presets en PipeWire/EasyEffects. Para aplicaciones y actualizaciones se usa pacman. Planet9 puede abrirse en el navegador. El [informe técnico](docs/analisis.md) distingue las funciones del paquete Windows de los controles que realmente presenta esta versión.
 
+## Cambiar el color del teclado
+
+Abre **Nitro Native → Controles → Color del teclado → Elegir color…**. Selecciona un color RGB, revisa la vista previa y pulsa **Aplicar**. La muestra indica el último color elegido desde esa cuenta. En modo `--dry-run` puedes probar el selector y la vista previa.
+
+En el Nitro AN515-58 con el complemento de inicio de KDE instalado, la aplicación reutiliza el módulo de `7.3.6-3-cachyos`, pide autorización mediante polkit, comprueba el color por relectura y vuelve a cargar `acer_wmi`. Conserva el color confirmado para el siguiente inicio de sesión. Aplica un color a todo el teclado y mantiene la distinción del complemento entre modo estático y respiración. La copia original sigue disponible para desinstalar el complemento. También se pueden seleccionar colores con los controles RGB de cuatro zonas que exponga directamente Linux. [Descargar la aplicación 0.1.2](https://github.com/TheTwo69/Nitro-Control-Temp/releases/tag/v0.1.2)
+
 ## Encender el teclado al entrar en KDE
 
 Hay un complemento opcional para el AN515-58 con `7.3.6-3-cachyos`. El usuario verificó el encendido físico de ocho segundos con este módulo. La instalación para la sesión usa la misma versión y devuelve el control a `acer_wmi` al terminar. [Instrucciones del complemento](pruebas/teclado/SESION.md)
@@ -32,7 +38,7 @@ Desde el código fuente puedes consultar el teclado físico con Python. Funciona
 python3 nitronative/keyboard.py
 ```
 
-Si tienes instalada la versión 0.1.1, usa `nitrosensectl keyboard diagnose`. La salida indica el controlador, los LED de teclado y los atributos de cuatro zonas que devolvieron datos. El GUID de juegos y el indicador RGB del firmware son pistas de identificación. Para encender el teclado desde Linux hace falta una interfaz de luz disponible.
+Si tienes instalada la versión 0.1.2, usa `nitrosensectl keyboard diagnose`. La salida indica el controlador, los LED de teclado y los atributos de cuatro zonas que devolvieron datos. El GUID de juegos y el indicador RGB del firmware son pistas de identificación. Para encender el teclado desde Linux hace falta una interfaz de luz disponible.
 
 En **Controles → Encender teclado…** puedes previsualizar los cambios. En la terminal usa primero `nitrosensectl keyboard on --dry-run`. Si el plan muestra los valores esperados, `nitrosensectl keyboard on --apply` solicita autorización y relee el estado. La operación usa el LED de brillo Acer, las cuatro zonas LED multicolor con canales RGB o la interfaz de Linuwu-Sense, según lo que exponga el controlador. Para un teclado negro con cuatro zonas de Linuwu usa rojo al 100 %. Para las zonas LED nativas usa al menos la mitad del brillo y da color rojo a las zonas negras. Los colores ya visibles se conservan. El encendido funciona sin importar ningún INI. Para volver a la copia anterior de los controles modificados, previsualiza `nitrosensectl restore --dry-run` y revisa la lista antes de aplicar con `--apply`.
 
@@ -40,7 +46,7 @@ Si ambas interfaces faltan y tampoco responde el atajo de aumento de luz, compru
 
 ## Primer inicio en CachyOS
 
-Extrae el ZIP de **Nitro Native** y abre una terminal dentro de la carpeta `nitro-native-0.1.1`, donde verás `PKGBUILD` e `install.sh`. Si el extractor no conserva el bit ejecutable puedes llamar a los scripts con `bash`.
+Extrae el ZIP de **Nitro Native** y abre una terminal dentro de la carpeta `nitro-native-0.1.2`, donde verás `PKGBUILD` e `install.sh`. Si el extractor no conserva el bit ejecutable puedes llamar a los scripts con `bash`.
 
 1. Revisa el plan y ejecuta las pruebas de hardware simulado. Funciona con Python 3, sin instalar el paquete.
 
@@ -56,7 +62,7 @@ Extrae el ZIP de **Nitro Native** y abre una terminal dentro de la carpeta `nitr
    bash install.sh --install
    ```
 
-   Si eliges el paquete preconstruido incluido en la distribución, comprueba primero que has recibido el archivo esperado con `sha256sum -c SHA256SUMS` desde la carpeta que incluye ese archivo. Puedes instalar el paquete con `sudo pacman -U ./nitro-native-0.1.1-1-any.pkg.tar.zst` desde esa misma carpeta. Usa una sola vía de instalación.
+   Si eliges el paquete preconstruido incluido en la distribución, comprueba primero que has recibido el archivo esperado con `sha256sum -c SHA256SUMS` desde la carpeta que incluye ese archivo. Puedes instalar el paquete con `sudo pacman -U ./nitro-native-0.1.2-1-any.pkg.tar.zst` desde esa misma carpeta. Usa una sola vía de instalación.
 
 3. Abre el monitor sobre tu equipo con las escrituras deshabilitadas. D-Bus activa el servicio de sistema bajo demanda. También puedes iniciar la aplicación desde el menú de KDE.
 

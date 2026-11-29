@@ -131,6 +131,42 @@ class TrialTests(unittest.TestCase):
         self.assertTrue((self.mod / "acer_wmi").is_dir())
         self.assertFalse(self.state.exists())
 
+    def test_color_persists_through_login_and_restores_original(self):
+        original = trial.baseline()
+        with patch.object(trial, "put", self.emulate_write):
+            trial.worker("on")   # Existing v1 snapshot without a color preference.
+            trial.worker("on", "11AAff")
+            self.assertEqual(self.zones.read_text(), "11aaff,11aaff,11aaff,11aaff,100")
+            self.assertTrue((self.mod / "acer_wmi").is_dir())
+            self.emulate_write(self.zones, original["zones"])
+            trial.worker("on")
+            self.assertTrue(self.zones.read_text().startswith("11aaff,"))
+            trial.worker("restore")
+            self.assertEqual(trial.baseline(), original)
+
+    def test_dynamic_color_packs_channels_in_rgb_order(self):
+        self.mode.write_text("2,4,0,0,0,0,0")
+        with patch.object(trial, "put", self.emulate_write):
+            trial.worker("on", "0180fe")
+            self.assertEqual(self.mode.read_text(), "1,4,100,0,1,128,254")
+
+    def test_invalid_color_never_switches_provider(self):
+        with self.assertRaises(ValueError):
+            trial.worker("on", "aa1234ff")
+        self.assertEqual(self.commands, [])
+
+    def test_failed_color_keeps_previous_preference(self):
+        with patch.object(trial, "put", self.emulate_write):
+            trial.worker("on", "0000ff")
+        before = self.backup.read_bytes()
+        def bad_readback(path, value):
+            self.emulate_write(path, value.replace("00ff00", "aaaaaa"))
+        with patch.object(trial, "put", bad_readback), self.assertRaises(ValueError):
+            trial.worker("on", "00ff00")
+        self.assertTrue((self.mod / "acer_wmi").is_dir())
+        self.assertEqual(self.backup.read_bytes(), before)
+        self.assertTrue(self.zones.read_text().startswith("0000ff,"))
+
     def test_invert_scaling(self):
         self.assertEqual(trial.restore_zones("7f0000,007f00,00007f,000000,50"),
                          "fe0000,00fe00,0000fe,000000,50")
