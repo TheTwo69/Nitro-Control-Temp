@@ -20,6 +20,10 @@ Las curvas manuales por temperatura necesitarían un modo PWM recuperable y una 
 
 **Fuera del perfil del modelo:** tercer ventilador, RGB por tecla y perfiles de OC de CPU. Los efectos de audio propietarios, las macros globales, MUX, indicadores de color Nitro/Turbo, sincronización con juegos de Planet9 y los clientes o actualizadores de Windows tampoco forman parte de esta versión. Para audio hay presets en PipeWire/EasyEffects. Para aplicaciones y actualizaciones se usa pacman. Planet9 puede abrirse en el navegador. El [informe técnico](docs/analisis.md) distingue las funciones del paquete Windows de los controles que realmente presenta esta versión.
 
+## Encender el teclado al entrar en KDE
+
+Hay un complemento opcional para el AN515-58 con `7.3.6-3-cachyos`. El usuario verificó el encendido físico de ocho segundos con este módulo. La instalación para la sesión usa la misma versión y devuelve el control a `acer_wmi` al terminar. [Instrucciones del complemento](pruebas/teclado/SESION.md)
+
 ## Si el teclado está apagado
 
 Desde el código fuente puedes consultar el teclado físico con Python. Funciona antes de instalar la aplicación, incluso sin Qt ni D-Bus.

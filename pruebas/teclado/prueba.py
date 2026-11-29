@@ -23,6 +23,7 @@ STATE = WORK / "estado.json"
 STAGED = WORK / "linuwu_sense.ko"
 SOURCE = Path(__file__).resolve().with_name("linuwu_sense.ko")
 PROFILE = SYS / "firmware/acpi/platform_profile"
+BACKUP = Path("/var/lib/nitro-rgb-login/original.json")
 
 
 def require(ok, message):
@@ -103,15 +104,32 @@ def prepare():
     return read(PROFILE)
 
 
-def journal(state):
-    tmp = STATE.with_suffix(".tmp")
-    tmp.write_text(json.dumps(state))
-    tmp.replace(STATE)
+def journal(state, path=None):
+    path = STATE if path is None else path
+    tmp = path.with_suffix(".tmp")
+    with tmp.open("w") as f:
+        json.dump(state, f)
+        f.flush()
+        os.fsync(f.fileno())
+    tmp.replace(path)
+    fd = os.open(path.parent, os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def put(path, value):
     with path.open("w", encoding="ascii") as attr:
         attr.write(value + "\n")
+
+
+def restore_light(old, zones):
+    if zones:
+        put(ZONES, restore_zones(old["zones"]))
+    if read(MODE) != old["mode"]:
+        put(MODE, old["mode"])
+    require(baseline() == old, "El firmware no confirmó la restauración RGB.")
 
 
 def recover():
@@ -121,13 +139,8 @@ def recover():
     light_error = None
     if (SYS / "module/linuwu_sense").exists():
         try:
-            if "light" in state:
-                old = state["light"]
-                if state["static"]:
-                    put(ZONES, restore_zones(old["zones"]))
-                if read(MODE) != old["mode"]:
-                    put(MODE, old["mode"])
-                require(baseline() == old, "El firmware no confirmó la restauración RGB.")
+            if "light" in state and not state.get("confirmed"):
+                restore_light(state["light"], state["static"])
                 state["rgb_restored"] = True
                 journal(state)
         except (OSError, ValueError) as exc:
@@ -138,18 +151,29 @@ def recover():
         call("modprobe", "acer_wmi")
     require(provider() == "acer_wmi", "No se confirmó la vuelta de acer_wmi.")
     require(read(PROFILE) == state["profile"], "El perfil térmico no coincide con el inicial.")
-    if "light" in state:
+    if "light" in state and not state.get("confirmed"):
         require(state.get("rgb_restored"), light_error or "No se confirmó la restauración del teclado.")
+    if state.get("confirmed") == "restore":
+        BACKUP.unlink(missing_ok=True)
     STATE.unlink()
     STAGED.unlink(missing_ok=True)
     print("Controlador acer_wmi y perfil inicial confirmados.", flush=True)
 
 
-def worker():
+def worker(action="pulse"):
     require(os.geteuid() == 0, "La fase de carga requiere autorización.")
     WORK.mkdir(exist_ok=True, mode=0o700)
     require(not STATE.exists(), "Prueba interrumpida. Usa --recover antes de continuar.")
+    if action == "restore" and not BACKUP.exists():
+        print("No hay una copia RGB pendiente.")
+        return
     profile = prepare()
+    saved = None
+    if action in ("on", "restore"):
+        bios = read(SYS / "class/dmi/id/bios_version")
+        if BACKUP.exists():
+            saved = json.loads(BACKUP.read_text())
+            require(saved["bios"] == bios, "La copia RGB pertenece a otra versión de BIOS.")
     records = (SYS / "firmware/dmi/entries").glob("171-*/raw")
     marker = False
     for record in records:
@@ -179,6 +203,25 @@ def worker():
             fields = list(map(int, original["mode"].split(",")))
             require((fields[3] in (1, 2) if fields[0] in (3, 4) else fields[3] == 0) and
                     (fields[0] not in (2, 3) or max(fields[4:]) == 0), "Efecto inicial no recuperable.")
+        # For a dynamic starting mode we change only the active effect.
+        # Never overwrite a hidden palette that cannot be exactly reconstructed.
+        if action == "restore":
+            desired = saved["light"]
+            restore_palette = desired["mode"].startswith("0,")
+            if not restore_palette:
+                require(original["zones"].split(",")[:4] == desired["zones"].split(",")[:4],
+                        "La paleta cambió desde el encendido. Se conserva la copia RGB.")
+            if restore_palette and not static:
+                restore_zones(original["zones"])
+            state.update(light=original, static=(static or restore_palette))
+            journal(state)
+            restore_light(desired, restore_palette)
+            state["confirmed"] = "restore"
+            journal(state)
+            return
+        if action == "on" and saved is None:
+            BACKUP.parent.mkdir(mode=0o700, exist_ok=True)
+            journal({"bios": bios, "light": original}, BACKUP)
         state.update(light=original, static=static)
         journal(state)
         if static:
@@ -189,36 +232,45 @@ def worker():
             pulse = "1,4,100,0,160,0,0"
             put(MODE, pulse)
             require(read(MODE) == pulse, "El firmware no confirmó el efecto rojo.")
-        print("Observa el teclado durante ocho segundos.", flush=True)
-        time.sleep(8)
+        if action == "on":
+            state["confirmed"] = "on"
+            journal(state)
+            print("El firmware confirmó el encendido del teclado.", flush=True)
+        else:
+            print("Observa el teclado durante ocho segundos.", flush=True)
+            time.sleep(8)
     finally:
         recover()
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", nargs="?", choices=["worker", "cleanup"], help=argparse.SUPPRESS)
+    parser.add_argument("action", nargs="?", choices=["on", "restore", "worker", "worker-on", "worker-restore", "cleanup"], help=argparse.SUPPRESS)
     group = parser.add_mutually_exclusive_group()
     for name in ("dry-run", "apply", "recover"):
         group.add_argument("--" + name, action="store_true")
     args = parser.parse_args()
-    if args.action == "worker":
-        worker()
+    if args.action in ("worker", "worker-on", "worker-restore"):
+        worker({"worker": "pulse", "worker-on": "on", "worker-restore": "restore"}[args.action])
     elif args.action == "cleanup":
         require(os.geteuid() == 0, "Se requiere autorización para recuperar.")
         recover()
     else:
         if not args.recover:
             profile = prepare()
-            print(f"Vista previa · {KERNEL} · perfil {profile}\nRelevo temporal de acer_wmi, lectura y copia RGB, luz roja durante 8 s y restauración.", flush=True)
+            plans = {None: "Luz roja durante 8 s y restauración.",
+                     "on": "Guardar el estado inicial, encender el teclado y volver a acer_wmi.",
+                     "restore": "Restaurar la copia RGB y volver a acer_wmi."}
+            print(f"Vista previa · {KERNEL} · perfil {profile}\n{plans[args.action]}", flush=True)
         if args.apply or args.recover:
             # A transient system service stays alive if the terminal disconnects.
             script = str(Path(__file__).resolve())
-            cmd = ["sudo", "systemd-run", "--unit=nitro-rgb-temporal", "--wait", "--collect", "--pipe",
+            cmd = ([] if os.geteuid() == 0 else ["sudo"]) + ["systemd-run", "--unit=nitro-rgb-temporal", "--wait", "--collect", "--pipe",
                    "--property=Type=exec", "--property=RuntimeMaxSec=120s"]
             if args.apply:
                 cmd.append("--property=ExecStopPost=/usr/bin/python3 -I /run/nitro-rgb-temporal/runner.py cleanup")
-            call(*cmd, "/usr/bin/python3", "-I", script, "cleanup" if args.recover else "worker")
+            action = {None: "worker", "on": "worker-on", "restore": "worker-restore"}[args.action]
+            call(*cmd, "/usr/bin/python3", "-I", script, "cleanup" if args.recover else action)
 
 
 if __name__ == "__main__":

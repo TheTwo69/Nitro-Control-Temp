@@ -1,6 +1,10 @@
 # Iluminación en el Nitro AN515-58 con CachyOS 7.3.6-3
 
-En el equipo consultado se comprobó que está cargado `acer_wmi`, que el GUID WMI de juegos está presente y que la tabla SMBIOS OEM 171 contiene el indicador RGB que busca NitroSense. El usuario informa que los atajos de brillo no encienden las teclas. No aparece ningún LED de teclado ni los atributos `four_zone_mode` y `per_zone_mode`. El indicador confirma lo que anuncia el firmware. La emisión de luz requiere una prueba visual.
+En el equipo consultado se comprobó que está cargado `acer_wmi`, que el GUID WMI de juegos está presente y que la tabla SMBIOS OEM 171 contiene el indicador RGB que busca NitroSense. El usuario informa que los atajos de brillo no encienden las teclas. No aparece ningún LED de teclado ni los atributos `four_zone_mode` y `per_zone_mode`. En la prueba temporal el usuario observó que el teclado se encendió durante ocho segundos. La permanencia de la luz después de recargar acer_wmi y al volver a entrar en KDE requiere una comprobación en el equipo.
+
+## Encendido al iniciar sesión en KDE
+
+Usa el paquete **Nitro RGB para KDE** y su instalador `sesion.py`. Guarda el estado inicial, aplica el rojo de la prueba, comprueba el valor que devuelve el firmware y recarga `acer_wmi`. El inicio automático se habilita en la cuenta que lo instala. [Instalación y desactivación](../pruebas/teclado/SESION.md)
 
 ## Ensayo temporal preparado
 
@@ -10,7 +14,7 @@ El ZIP incluye el módulo compilado para esta versión, su código fuente, las p
 
 ## Compatibilidad del controlador comunitario
 
-Linuwu-Sense declara para este modelo `.four_zone_kb` y `.an515_58_rgb_fix`. Compilé el código fijado en `4483b6c38b9bb963ac9ada9ca476578e0c63cc08` con las cabeceras oficiales de CachyOS x86_64_v3 `7.3.6-3`, LLVM/Clang 23.1.5 y Kbuild. El resultado pasó por MODPOST, enlazado y generación de BTF. La sección `.modinfo` identifica `linuwu_sense` y `vermagic=7.3.6-3-cachyos SMP preempt mod_unload`. La compilación se verificó en un entorno aislado. Carga, firma aceptada por el portátil, luz física y restauración requieren comprobación local. [Código revisado](https://github.com/0x7375646F/Linuwu-Sense/blob/4483b6c38b9bb963ac9ada9ca476578e0c63cc08/src/linuwu_sense.c)
+Linuwu-Sense declara para este modelo `.four_zone_kb` y `.an515_58_rgb_fix`. Compilé el código fijado en `4483b6c38b9bb963ac9ada9ca476578e0c63cc08` con las cabeceras oficiales de CachyOS x86_64_v3 `7.3.6-3`, LLVM/Clang 23.1.5 y Kbuild. El resultado pasó por MODPOST, enlazado y generación de BTF. La sección `.modinfo` identifica `linuwu_sense` y `vermagic=7.3.6-3-cachyos SMP preempt mod_unload`. La compilación se verificó en un entorno aislado. El pulso visible confirma que el portátil aceptó el módulo temporal de esa prueba. La restauración del perfil y del controlador se comprueba en el registro de cada ejecución. [Código revisado](https://github.com/0x7375646F/Linuwu-Sense/blob/4483b6c38b9bb963ac9ada9ca476578e0c63cc08/src/linuwu_sense.c)
 
 Para reproducir únicamente la compilación en una terminal Bash, con las cabeceras correspondientes al kernel en ejecución y las herramientas LLVM ya instaladas, usa este bloque. Solo crea archivos en un directorio temporal. No requiere sudo. No usa los objetivos de instalación del proyecto.
 

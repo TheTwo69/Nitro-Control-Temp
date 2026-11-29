@@ -29,9 +29,13 @@ class TrialTests(unittest.TestCase):
         profile.write_text("balanced")
         self.state = work / "estado.json"
         self.commands = []
+        bios = self.sys / "class/dmi/id/bios_version"
+        bios.parent.mkdir(parents=True)
+        bios.write_text("V2.21")
+        self.backup = root / "saved" / "original.json"
         overrides = dict(WORK=work, STATE=self.state, STAGED=work / "module", SOURCE=source,
                          DIGEST=hashlib.sha256(b"mock").hexdigest(), SYS=self.sys, MODE=self.mode,
-                         ZONES=self.zones, PROFILE=profile)
+                         ZONES=self.zones, PROFILE=profile, BACKUP=self.backup)
         p = patch.multiple(trial, **overrides)
         p.start()
         self.addCleanup(p.stop)
@@ -83,6 +87,49 @@ class TrialTests(unittest.TestCase):
             trial.worker()
         put.assert_not_called()
         self.assertTrue((self.mod / "acer_wmi").is_dir())
+
+    def emulate_write(self, path, value):
+        path.write_text(value)
+        if path == self.zones:
+            level = value.split(",")[-1]
+            self.mode.write_text("0,0," + level + ",0,0,0,0")
+        else:
+            colors = self.zones.read_text().split(",")[:4]
+            self.zones.write_text(",".join([*colors, value.split(",")[2]]))
+
+    def test_login_repeats_preserves_first_snapshot_and_restores_static(self):
+        before = trial.baseline()
+        with patch.object(trial, "put", self.emulate_write):
+            trial.worker("on")
+            self.assertEqual(self.zones.read_text(), "a00000,a00000,a00000,a00000,100")
+            self.assertTrue((self.mod / "acer_wmi").is_dir())
+            first = self.backup.read_bytes()
+            trial.worker("on")
+            self.assertEqual(self.backup.read_bytes(), first)
+            trial.worker("restore")
+            self.assertEqual(trial.baseline(), before)
+            self.assertFalse(self.backup.exists())
+            self.assertTrue((self.mod / "acer_wmi").is_dir())
+
+    def test_login_restores_dynamic_mode_and_hidden_palette(self):
+        self.mode.write_text("1,4,30,0,17,0,0")
+        self.zones.write_text("030000,050000,070000,010000,30")
+        original = trial.baseline()
+        with patch.object(trial, "put", self.emulate_write):
+            trial.worker("on")
+            self.assertEqual(self.mode.read_text(), "1,4,100,0,160,0,0")
+            trial.worker("restore")
+        self.assertEqual(trial.baseline(), original)
+
+    def test_failed_login_readback_recovers_stock_and_rgb(self):
+        original = trial.baseline()
+        def bad_readback(path, value):
+            self.emulate_write(path, value.replace("a00000", "aa0000"))
+        with patch.object(trial, "put", bad_readback), self.assertRaisesRegex(ValueError, "cuatro zonas"):
+            trial.worker("on")
+        self.assertEqual(trial.baseline(), original)
+        self.assertTrue((self.mod / "acer_wmi").is_dir())
+        self.assertFalse(self.state.exists())
 
     def test_invert_scaling(self):
         self.assertEqual(trial.restore_zones("7f0000,007f00,00007f,000000,50"),
