@@ -1,0 +1,16 @@
+# Prueba temporal de iluminación para el Acer Nitro AN515-58
+
+Prueba interactiva para CachyOS x86-64-v3, kernel `7.3.6-3-cachyos`, BIOS que anuncia RGB, y controlador inicial `acer_wmi`. Usa **el ZIP de la prueba**. El paquete general de Nitro Native funciona por separado.
+
+1. Extrae el ZIP y abre una terminal dentro de `nitro-rgb-temporal`.
+2. Ejecuta `sha256sum -c SHA256SUMS` y `python3 -I prueba.py --dry-run`. La vista previa comprueba la versión real, la huella del módulo y la presencia del controlador original.
+3. Si la vista previa termina correctamente, guarda tu trabajo, mantén la alimentación como está y ejecuta `python3 -I prueba.py --apply`. El relevo temporal del controlador puede interrumpir brevemente los atajos y la lectura de los ventiladores. La sesión pide sudo una vez. El programa consulta el indicador RGB del firmware y usa una unidad systemd transitoria. La emisión de luz dura ocho segundos. El estado anterior de iluminación se captura antes de la primera escritura y se verifica por relectura al terminar.
+4. Observa las teclas durante esos ocho segundos y conserva la salida. El programa intenta recuperar el controlador original aunque el firmware rechace el cambio. Solo debe dar por confirmados la luz visible y el retorno a la apariencia anterior quien tenga el portátil delante.
+
+Si alguien cierra la terminal, la unidad de sistema también dispone de limpieza al salir. Ante un fallo consulta `journalctl -b -u nitro-rgb-temporal` o el texto devuelto por la terminal. `python3 -I prueba.py --recover` vuelve a intentar la recuperación del controlador desde el estado de la prueba en /run. Si la relectura del teclado falló y ya se recargó acer_wmi, esa interfaz de lectura habrá desaparecido y la prueba informa qué falta verificar. Para comprobar de nuevo el controlador activo se puede ejecutar `readlink -f /sys/bus/platform/devices/acer-wmi/driver/module`. El fichero de estado y el módulo temporal quedan en /run en caso de fallo. La instalación normal de arranque permanece disponible. En sistemas que exigen una firma aceptada, la prueba se detiene o la inserción es rechazada y se intenta recargar el módulo original.
+
+## Fuente y compilación
+
+El archivo linuwu_sense.c del ZIP es la fuente completa del módulo entregado. Procede de Linuwu-Sense, revisión `4483b6c38b9bb963ac9ada9ca476578e0c63cc08`. temporal.patch documenta los cambios locales que omiten la carga y el guardado automático del perfil, la ventilación y la luz e impiden restaurar perfiles por eventos de alimentación durante la prueba. También incluye guardas al informar errores de WMI. El relevo del controlador requiere administrar módulos. El pulso usa únicamente los atributos del teclado del controlador. [Fuente original](https://github.com/0x7375646F/Linuwu-Sense/blob/4483b6c38b9bb963ac9ada9ca476578e0c63cc08/src/linuwu_sense.c)
+
+Para una compilación independiente desde el ZIP en Bash, con las cabeceras correspondientes al kernel y Clang/LLVM instalados, usa `make -C "/usr/lib/modules/$(uname -r)/build" M="$PWD" LLVM=1 modules`. Conserva un ejemplar aparte del archivo distribuido. El lanzador verifica el SHA-256 del módulo que se probó al compilar. Se incluyen las licencias del proyecto y del código de kernel. La prueba solo solicita la inserción temporal, sin DKMS ni configuración de arranque.

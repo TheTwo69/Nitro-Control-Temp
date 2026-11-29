@@ -1,0 +1,85 @@
+--- a/linuwu_sense.c
++++ b/linuwu_sense.c
+@@ -46,6 +46,7 @@
+  MODULE_AUTHOR("Carlos Corbacho");
+  MODULE_DESCRIPTION("Acer Laptop WMI Extras Driver");
+  MODULE_LICENSE("GPL");
++ MODULE_INFO(nitro_trial, "an515_58_v1");
+  
+  /*
+   * Magic Number
+@@ -3329,6 +3330,7 @@
+              acer_thermal_profile_change();
+          break;
+      case WMID_AC_EVENT:
++         break; /* Temporary trial: keep firmware thermal and fan settings. */
+          if(has_cap(ACER_CAP_PREDATOR_SENSE) || has_cap(ACER_CAP_NITRO_SENSE_V4)){
+              if(return_value.key_num == 0){
+                  /* store the current state when it is connected to AC*/
+@@ -3669,7 +3671,7 @@
+        if (!obj || obj->type != ACPI_TYPE_BUFFER || obj->buffer.length != 8) {
+          pr_err("Unexpected output format getting battery health status, buffer "
+                 "length:%d\n",
+-                obj->buffer.length);
++                (obj && obj->type == ACPI_TYPE_BUFFER) ? obj->buffer.length : 0);
+          goto failed;
+        }
+      
+@@ -3725,7 +3727,7 @@
+        if (!obj || obj->type != ACPI_TYPE_BUFFER || obj->buffer.length != 4) {
+          pr_err("Unexpected output format getting battery health status, buffer "
+                 "length:%d\n",
+-                obj->buffer.length);
++                (obj && obj->type == ACPI_TYPE_BUFFER) ? obj->buffer.length : 0);
+          goto failed;
+        }
+      
+@@ -4068,6 +4070,9 @@
+  
+  static int acer_predator_state_load(void)
+  {
++     /* Temporary RGB trial: never import or persist machine state. */
++     return 0;
++
+      int on_AC;
+      struct file *file;
+      ssize_t len;
+@@ -4108,6 +4113,9 @@
+  
+  
+  static int acer_predator_state_save(void){
++     /* Temporary RGB trial: never import or persist machine state. */
++     return 0;
++
+      int on_AC;
+      acpi_status status;
+      struct file *file;
+@@ -4576,7 +4584,7 @@
+        if (!obj || obj->type != ACPI_TYPE_BUFFER || obj->buffer.length != 16) {
+          pr_err("Unexpected output format getting kb zone status, buffer "
+                 "length:%d\n",
+-                obj->buffer.length);
++                (obj && obj->type == ACPI_TYPE_BUFFER) ? obj->buffer.length : 0);
+          goto failed;
+        }
+  
+@@ -4982,6 +4990,9 @@
+  }
+  
+  static int four_zone_kb_state_save(void){
++     /* Temporary RGB trial: never import or persist machine state. */
++     return 0;
++
+      struct file *file;
+      ssize_t len;
+      
+@@ -5013,6 +5024,9 @@
+  
+  static int four_zone_kb_state_load(void)
+  {
++     /* Temporary RGB trial: never import or persist machine state. */
++     return 0;
++
+      struct file *file;
+      ssize_t len;
+      acpi_status status;
