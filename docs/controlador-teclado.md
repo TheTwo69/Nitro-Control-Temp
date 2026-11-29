@@ -1,6 +1,6 @@
 # Iluminación en el Nitro AN515-58 con CachyOS 7.3.6-3
 
-En el equipo consultado se comprobó que está cargado `acer_wmi`, que el GUID WMI de juegos está presente y que la tabla SMBIOS OEM 171 contiene el indicador RGB que busca NitroSense. El usuario informa que los atajos de brillo no encienden las teclas. No aparece ningún LED de teclado ni los atributos `four_zone_mode` y `per_zone_mode`. En la prueba temporal el usuario observó que el teclado se encendió durante ocho segundos. La permanencia de la luz después de recargar acer_wmi y al volver a entrar en KDE requiere una comprobación en el equipo.
+En el equipo consultado se comprobó que está cargado `acer_wmi`, que el GUID WMI de juegos está presente y que la tabla SMBIOS OEM 171 contiene el indicador RGB que busca NitroSense. El usuario informa que los atajos de brillo no encienden las teclas. No aparece ningún LED de teclado ni los atributos `four_zone_mode` y `per_zone_mode`. En la prueba temporal el usuario observó que el teclado se encendió durante ocho segundos. Tras instalar la integración de KDE y aplicar el encendido, el usuario confirmó que la luz permaneció encendida más de ocho segundos.
 
 ## Encendido al iniciar sesión en KDE
 

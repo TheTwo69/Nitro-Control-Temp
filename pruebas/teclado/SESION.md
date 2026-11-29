@@ -1,6 +1,6 @@
 # Encendido del teclado al entrar en KDE
 
-Para el Acer Nitro AN515-58 y el kernel CachyOS `7.3.6-3-cachyos`. Se ha verificado el pulso visible de ocho segundos en el portátil. Esta integración inicia el encendido al entrar en la sesión gráfica de la cuenta que la instala. Usa rojo estático si el teclado estaba en modo estático. Si partía de un efecto dinámico, usa el efecto de respiración rojo de la prueba para preservar los colores de las zonas.
+Para el Acer Nitro AN515-58 y el kernel CachyOS `7.3.6-3-cachyos`. En el portátil se han observado tanto el pulso de ocho segundos como la iluminación sostenida tras el primer encendido del instalador. Esta integración inicia el encendido al entrar en la sesión gráfica de la cuenta que la instala. Usa rojo estático si el teclado estaba en modo estático. Si partía de un efecto dinámico, usa el efecto de respiración rojo de la prueba para preservar los colores de las zonas.
 
 ## Instalar
 
