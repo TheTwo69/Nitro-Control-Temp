@@ -2,6 +2,12 @@
 
 En el equipo consultado se comprobó que está cargado `acer_wmi`, que el GUID WMI de juegos está presente y que la tabla SMBIOS OEM 171 contiene el indicador RGB que busca NitroSense. El usuario informa que los atajos de brillo no encienden las teclas. No aparece ningún LED de teclado ni los atributos `four_zone_mode` y `per_zone_mode`. El indicador confirma lo que anuncia el firmware. La emisión de luz requiere una prueba visual.
 
+## Ensayo temporal preparado
+
+El ZIP incluye el módulo compilado para esta versión, su código fuente, las pruebas y el lanzador. Al autorizar la prueba se releva temporalmente a acer_wmi, se guardan los valores RGB legibles y se intenta un pulso rojo de ocho segundos. Se comprueba el retorno al controlador original. Este módulo de prueba omite la restauración automática de perfiles térmicos y de ventilación de Linuwu-Sense y el guardado automático del estado al descargarlo.
+
+**SHA-256 del ZIP** `c52a7f6f4d526f9c41ede5f46e79f38a29c746b8b58c56d828c4a339468d4052`. [Descargar prueba](https://raw.githubusercontent.com/TheTwo69/Nitro-Control-Temp/5526b65a5c9c009dca738e09c92ad6640d270172/descargas/nitro-rgb-temporal.zip) · [Instrucciones](../pruebas/teclado/README.md)
+
 ## Compatibilidad del controlador comunitario
 
 Linuwu-Sense declara para este modelo `.four_zone_kb` y `.an515_58_rgb_fix`. Compilé el código fijado en `4483b6c38b9bb963ac9ada9ca476578e0c63cc08` con las cabeceras oficiales de CachyOS x86_64_v3 `7.3.6-3`, LLVM/Clang 23.1.5 y Kbuild. El resultado pasó por MODPOST, enlazado y generación de BTF. La sección `.modinfo` identifica `linuwu_sense` y `vermagic=7.3.6-3-cachyos SMP preempt mod_unload`. La compilación se verificó en un entorno aislado. Carga, firma aceptada por el portátil, luz física y restauración requieren comprobación local. [Código revisado](https://github.com/0x7375646F/Linuwu-Sense/blob/4483b6c38b9bb963ac9ada9ca476578e0c63cc08/src/linuwu_sense.c)
