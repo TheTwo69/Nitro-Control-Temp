@@ -1,0 +1,12 @@
+[Unit]
+Description=Nitro Native user profile events
+PartOf=graphical-session.target
+After=graphical-session-pre.target
+
+[Service]
+ExecStart=/usr/bin/nitrosensectl autostart --dry-run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=graphical-session.target

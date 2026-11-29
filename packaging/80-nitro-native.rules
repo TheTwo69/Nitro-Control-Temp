@@ -1,0 +1,2 @@
+# Activate the read-only discovery service when the Acer hwmon device appears.
+ACTION=="add", SUBSYSTEM=="hwmon", ATTR{name}=="acer", TAG+="systemd", ENV{SYSTEMD_WANTS}+="nitro-native.service"

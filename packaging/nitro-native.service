@@ -1,0 +1,36 @@
+[Unit]
+Description=Nitro Native hardware service
+After=dbus.service
+
+[Service]
+Type=dbus
+BusName=io.github.NitroNative.Control1
+ExecStart=/usr/bin/python3 -I /usr/lib/nitro-native/service.py
+User=root
+Group=root
+StateDirectory=nitro-native
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectHome=yes
+ProtectSystem=strict
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictAddressFamilies=AF_UNIX
+LockPersonality=yes
+RestrictSUIDSGID=yes
+ReadWritePaths=-/sys/devices/platform/acer-wmi
+ReadWritePaths=-/sys/class/platform-profile/platform-profile-0/profile -/sys/class/platform-profile/platform-profile-1/profile
+ReadWritePaths=-/sys/class/power_supply/BAT0/charge_control_end_threshold -/sys/class/power_supply/BAT1/charge_control_end_threshold
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

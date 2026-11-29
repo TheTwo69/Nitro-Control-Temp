@@ -1,0 +1,9 @@
+#!/usr/bin/python3
+import sys
+from pathlib import Path
+
+root = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(root if (root / "nitronative").is_dir() else root / "lib/nitro-native"))
+from nitronative.gui import main
+
+raise SystemExit(main())

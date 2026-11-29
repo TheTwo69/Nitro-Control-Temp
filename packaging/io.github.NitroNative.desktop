@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Nitro Native
+Comment=Monitor y perfiles térmicos del portátil Acer Nitro
+Exec=nitro-native
+Icon=io.github.NitroNative
+Terminal=false
+Categories=System;Monitor;Qt;
+StartupNotify=true
